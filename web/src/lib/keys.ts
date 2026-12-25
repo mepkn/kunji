@@ -11,12 +11,3 @@ export function maskKey(provider: string, last4: string): string {
   const prefix = PROVIDERS.find((p) => p.id === provider)?.prefix ?? "";
   return `${prefix}…${last4}`;
 }
-
-/** Moves item i one step up (-1) or down (+1); out-of-range moves leave the list as is. */
-export function move<T>(list: T[], i: number, step: -1 | 1): T[] {
-  const j = i + step;
-  if (j < 0 || j >= list.length) return list;
-  const next = [...list];
-  [next[i], next[j]] = [next[j], next[i]];
-  return next;
-}

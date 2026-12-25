@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ArrowDown, ArrowUp, CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { api } from "@convex/_generated/api";
+import { SortableItem, SortableList } from "@/components/SortableList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/errors";
-import { maskKey, move, PROVIDERS } from "@/lib/keys";
+import { maskKey, PROVIDERS } from "@/lib/keys";
 
 type Status = { ok: true } | { ok: false; error: string } | null;
 type SavedKey = NonNullable<ReturnType<typeof useQuery<typeof api.aiKeys.list>>>[number];
@@ -44,35 +46,34 @@ function useRunner() {
   return { busy, status, setStatus, run };
 }
 
-/** A saved key: masked, with Test and Remove. */
-function SavedRow({ k, index, count, onMove }: { k: SavedKey; index: number; count: number; onMove: (step: -1 | 1) => void }) {
+/** A saved key: masked, with a drag handle, Test and Remove. */
+function SavedRow({ k, index }: { k: SavedKey; index: number }) {
   const testSaved = useAction(api.aiKeys.testSaved);
   const remove = useMutation(api.aiKeys.remove);
   const { busy, status, run } = useRunner();
   return (
-    <li className="space-y-2 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{k.label}</span>
-        {index === 0 ? <Badge>Preferred</Badge> : <Badge variant="secondary">Fallback {index}</Badge>}
-        <code className="text-sm text-muted-foreground">{maskKey(k.provider, k.last4)}</code>
-        {k.baseUrl && <span className="text-xs text-muted-foreground truncate">{k.baseUrl} · {k.model}</span>}
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
-            <ArrowUp />
-          </Button>
-          <Button variant="ghost" size="icon" aria-label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}>
-            <ArrowDown />
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void run("test", () => testSaved({ provider: k.provider }))}>
-            {busy === "test" && <Spinner />} Test
-          </Button>
-          <Button variant="destructive" size="sm" disabled={busy !== null} onClick={() => void run("remove", () => remove({ provider: k.provider }))}>
-            Remove
-          </Button>
-        </div>
-      </div>
-      <StatusLine status={status} />
-    </li>
+    <SortableItem id={k.provider} label={k.label} className="space-y-2 bg-card py-3" handleClassName="-ml-2">
+      {(handle) => (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {handle}
+            <span className="font-medium">{k.label}</span>
+            {index === 0 ? <Badge>Preferred</Badge> : <Badge variant="secondary">Fallback {index}</Badge>}
+            <code className="text-sm text-muted-foreground">{maskKey(k.provider, k.last4)}</code>
+            {k.baseUrl && <span className="text-xs text-muted-foreground truncate">{k.baseUrl} · {k.model}</span>}
+            <div className="ml-auto flex items-center gap-1">
+              <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void run("test", () => testSaved({ provider: k.provider }))}>
+                {busy === "test" && <Spinner />} Test
+              </Button>
+              <Button variant="destructive" size="sm" disabled={busy !== null} onClick={() => void run("remove", () => remove({ provider: k.provider }))}>
+                Remove
+              </Button>
+            </div>
+          </div>
+          <StatusLine status={status} />
+        </>
+      )}
+    </SortableItem>
   );
 }
 
@@ -190,7 +191,11 @@ function AddKey({ saved }: { saved: SavedKey[] }) {
 
 export function KeysPage() {
   const keys = useQuery(api.aiKeys.list);
-  const setOrder = useMutation(api.aiKeys.setOrder);
+  // Reorders the list right away, so a dropped key doesn't snap back while it saves.
+  const setOrder = useMutation(api.aiKeys.setOrder).withOptimisticUpdate((store, { order }) => {
+    const current = store.getQuery(api.aiKeys.list, {});
+    if (current) store.setQuery(api.aiKeys.list, {}, current.toSorted((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider)));
+  });
 
   return (
     <div className="space-y-6">
@@ -205,7 +210,7 @@ export function KeysPage() {
       <Card>
         <CardHeader>
           <CardTitle>Saved keys</CardTitle>
-          <CardDescription>Tried top to bottom.</CardDescription>
+          <CardDescription>Tried top to bottom. Drag to reorder.</CardDescription>
         </CardHeader>
         <CardContent>
           {keys === undefined ? (
@@ -214,15 +219,14 @@ export function KeysPage() {
             <p className="text-sm text-muted-foreground">No keys yet. Apps will ask you to add one here.</p>
           ) : (
             <ul className="divide-y">
-              {keys.map((k, i) => (
-                <SavedRow
-                  key={k.provider}
-                  k={k}
-                  index={i}
-                  count={keys.length}
-                  onMove={(step) => void setOrder({ order: move(keys.map((x) => x.provider), i, step) })}
-                />
-              ))}
+              <SortableList
+                ids={keys.map((k) => k.provider)}
+                onMove={(from, to) => void setOrder({ order: arrayMove(keys, from, to).map((k) => k.provider) })}
+              >
+                {keys.map((k, i) => (
+                  <SavedRow key={k.provider} k={k} index={i} />
+                ))}
+              </SortableList>
             </ul>
           )}
         </CardContent>

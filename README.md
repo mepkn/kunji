@@ -10,7 +10,7 @@ See [SPEC.md](SPEC.md) for the full design and build order.
   password?" resets it with a code too. Only emails in `ALLOWED_EMAILS` can sign up or sign in.
 - **AI keys**: save your own key for Anthropic, OpenAI, Gemini, Groq or any OpenAI-compatible API
   (name + base URL + model). Each key is tested before it is saved, stored encrypted and shown
-  only as `sk-ant-…F3x9`; reorder them to set the preferred provider and fallback order.
+  only as `sk-ant-…F3x9`; drag them to set the preferred provider and fallback order.
 - **AI gateway**: apps call `POST /ai/v1/generate` server to server with their secret and the
   person's email, and kunji answers with that person's own key in one common shape for every
   provider. Karya is the first app on it.
@@ -25,7 +25,7 @@ See [SPEC.md](SPEC.md) for the full design and build order.
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Base UI) · React Router · Convex · Convex Auth · Resend · Vitest.
+React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Base UI) · dnd-kit · React Router · Convex · Convex Auth · Resend · Vitest.
 
 ## Development
 
